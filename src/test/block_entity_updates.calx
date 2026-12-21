@@ -576,6 +576,41 @@ fn command_blocks() {
     println("ok command blocks")
 }
 
+// A command block's `powered` and `SuccessCount` read any number, as `getBooleanOr` reads a
+// number's `byteValue` and `getIntOr` its `intValue`, not only a byte or an int: a raw
+// `powered` int of 1 is already powered and schedules nothing; a conditional command block
+// behind a raw float `SuccessCount` of 2.0 meets its condition.
+fn command_block_numbers() {
+    let f = facts()
+    var level = flat_level(f)
+    let command = named(f, "command_block")
+    set(mut level, 2, -60, 2, command, "the command block wasn't set")
+    let Tag.Compound(raw) = parse(#"{id:"minecraft:command_block",x:2,y:-60,z:2,powered:1,auto:0b}"#)! else panic("bad raw tag")
+    level.put_block_entity_tag(2, -60, 2, Tag.Compound(raw))
+    let (before_blocks, _) = level.tick_count()
+    set(mut level, 3, -60, 2, named(f, "redstone_block"), "the redstone block wasn't set")
+    let (after_blocks, _) = level.tick_count()
+    check(after_blocks == before_blocks, "a command block already powered as an int scheduled a tick")
+    let Tag.Compound(powered) = level.block_entity_tag(2, -60, 2) ?? Tag.End else panic("the command block lost its block entity")
+    check(powered.contains("powered") and powered["powered"] == Tag.Int(1), "a command block powered as an int was changed")
+    let conditional = match f.with_bool(match f.with_name(command, String("facing"), String("east")) {
+        ok(s) => s,
+        err(_) => panic("no facing"),
+    }, String("conditional"), true) {
+        ok(s) => s,
+        err(_) => panic("no conditional"),
+    }
+    set(mut level, 8, -60, 2, command, "the back command block wasn't set")
+    let Tag.Compound(back_raw) = parse(#"{id:"minecraft:command_block",x:8,y:-60,z:2,SuccessCount:2.0f}"#)! else panic("bad raw tag")
+    level.put_block_entity_tag(8, -60, 2, Tag.Compound(back_raw))
+    set(mut level, 9, -60, 2, conditional, "the conditional command block wasn't set")
+    set(mut level, 10, -60, 2, named(f, "redstone_block"), "the redstone block wasn't set")
+    let Tag.Compound(met) = level.block_entity_tag(9, -60, 2) ?? Tag.End else panic("the conditional command block lost its block entity")
+    check(met.contains("conditionMet") and met["conditionMet"] == Tag.Byte(1i8), "a conditional command block didn't read a float SuccessCount")
+    quiet(mut level, "command block numbers")
+    println("ok command_block_numbers")
+}
+
 // `BlockEntity.loadStatic` of saved block entities (CAL-751): a chest on a chest is kept as it
 // was, one named without its namespace is kept with it, one whose `id` isn't a type, or has none,
 // is skipped, and a chest on stone isn't made, each with vanilla's error, and one that waited
@@ -768,6 +803,7 @@ pub fn main() {
     weathered()
     broadcast()
     command_blocks()
+    command_block_numbers()
     load_statics()
     places()
     vault_fail_times()

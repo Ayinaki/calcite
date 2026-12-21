@@ -625,18 +625,12 @@ fn be_tag<L: BlockAccess>(level: L, x: i32, y: i32, z: i32, key: str) -> Tag? {
 // saved none.
 fn be_flag<L: BlockAccess>(level: L, x: i32, y: i32, z: i32, key: str) -> bool {
     let tag = be_tag(level, x, y, z, key) else return false
-    return match tag {
-        Tag.Byte(b) => b != 0,
-        _ => false,
-    }
+    return (tag.byte_value() ?? 0) != 0
 }
 
 fn be_int<L: BlockAccess>(level: L, x: i32, y: i32, z: i32, key: str) -> i32 {
     let tag = be_tag(level, x, y, z, key) else return 0
-    return match tag {
-        Tag.Int(n) => n,
-        _ => 0,
-    }
+    return tag.int_value() ?? 0
 }
 
 fn be_string<L: BlockAccess>(level: L, x: i32, y: i32, z: i32, key: str) -> String? {
